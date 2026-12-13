@@ -1,0 +1,15 @@
+﻿
+# Secrets & local environment
+.env
+.venv/
+__pycache__/
+.vscode/
+
+# Hackathon datasets, raw traces, transcripts & archives
+dataset/
+tmp_eval/
+agent-trace/
+code/traces/
+*.zip
+sample_pred_5.csv
+log.txt

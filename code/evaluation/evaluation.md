@@ -1,0 +1,563 @@
+# Evaluation
+
+Cases scored: 500
+
+## Executive summary
+
+| Dimension | PASS | WARN | FAIL | Pass rate |
+|---|---|---|---|---|
+| Evidence | 500 | 0 | 0 | 100.0% |
+| Reasoning / comparisons | 500 | 0 | 0 | 100.0% |
+| Decision / constraints | 500 | 0 | 0 | 100.0% |
+
+Scope of these checks: they test consistency with the data and hard constraints. They reuse the
+agent's `db_tools` calculations, so they cannot detect an error in those shared rules. The sample
+benchmark and the LLM judge below are the independent checks.
+
+## Sample ground-truth benchmark and ablations
+
+| Run | Predicted | Allocation exact | Placement set | Unallocated | Metric fields |
+|---|---|---|---|---|---|
+| full agent | 37/37 | 62.2% | 73.0% | 78.4% | 49.3% |
+| no_validator | 37/37 | 48.6% | 67.6% | 70.3% | 48.1% |
+
+Worked examples are used leave-one-out (never the same case or campaign), but the prompt and
+rules were developed with the samples visible, so treat this as optimistic.
+
+- case_02: expected [(('scope_40', 'ad_04'), 77.0), (('scope_54', 'ad_05'), 77.0)], got [(('scope_40', 'ad_04'), 75.0), (('scope_54', 'ad_03'), 25.0), (('scope_54', 'ad_05'), 52.0)]
+- case_04: expected [(('scope_69', 'ad_16'), 81.0)], got [(('scope_69', 'ad_13'), 81.0)]
+- case_05: expected [(('scope_117', 'ad_21'), 87.0), (('scope_88', 'ad_23'), 74.0)], got [(('scope_117', 'ad_21'), 53.0), (('scope_88', 'ad_18'), 71.0)]
+- case_10: expected [(('scope_36', 'ad_41'), 74.0), (('scope_42', 'ad_41'), 103.0)], got [(('scope_36', 'ad_41'), 77.0), (('scope_42', 'ad_41'), 100.0)]
+- case_12: expected [(('scope_101', 'ad_53'), 75.0), (('scope_46', 'ad_53'), 50.0)], got [(('scope_101', 'ad_53'), 61.0), (('scope_46', 'ad_53'), 64.0)]
+- case_14: expected [(('scope_14', 'ad_60'), 88.0), (('scope_57', 'ad_59'), 69.0)], got [(('scope_14', 'ad_60'), 69.0), (('scope_57', 'ad_59'), 69.0)]
+- case_17: expected [(('scope_114', 'ad_73'), 69.0), (('scope_63', 'ad_71'), 59.0)], got [(('scope_114', 'ad_73'), 69.0), (('scope_63', 'ad_73'), 52.0)]
+- case_20: expected [(('scope_09', 'ad_87'), 74.0), (('scope_34', 'ad_87'), 94.0)], got [(('scope_09', 'ad_87'), 64.0), (('scope_34', 'ad_86'), 38.0), (('scope_34', 'ad_87'), 56.0)]
+- case_22: expected [(('scope_109', 'ad_100'), 78.0), (('scope_23', 'ad_99'), 78.0)], got [(('scope_109', 'ad_99'), 74.0), (('scope_23', 'ad_99'), 66.0)]
+- case_23: expected [(('scope_59', 'ad_103'), 77.0)], got [(('scope_59', 'ad_101'), 4.0), (('scope_59', 'ad_103'), 73.0)]
+- case_26: expected [(('scope_113', 'ad_120'), 87.0), (('scope_70', 'ad_117'), 50.0), (('scope_70', 'ad_120'), 25.0)], got [(('scope_113', 'ad_120'), 87.0), (('scope_70', 'ad_120'), 25.0)]
+- case_28: expected [(('scope_22', 'ad_128'), 78.0), (('scope_81', 'ad_127'), 76.0)], got [(('scope_22', 'ad_128'), 78.0), (('scope_81', 'ad_129'), 69.0)]
+- case_30: expected [(('scope_27', 'ad_137'), 81.0), (('scope_71', 'ad_135'), 71.0)], got [(('scope_27', 'ad_137'), 55.0), (('scope_27', 'ad_138'), 26.0), (('scope_71', 'ad_135'), 58.0), (('scope_71', 'ad_137'), 13.0)]
+- case_31: expected [(('scope_61', 'ad_139'), 72.0), (('scope_82', 'ad_139'), 79.0)], got [(('scope_61', 'ad_139'), 79.0), (('scope_82', 'ad_139'), 72.0)]
+
+## LLM judge audit
+
+| Case | Judge | Quality | Grounding | Reason |
+|---|---|---|---|---|
+| case_37 | PASS | 5/5 | 5/5 | The allocation logic is sound and fully supported by the provided performance data and scope constraints. Ad variant ad_98 performed significantly better in Colorado than ad_97, and it is the only variant identified for Texas. The budget allocations respect the max_spend_usd limits provided for each |
+| case_54 | PASS | 5/5 | 5/5 | The decision is sound. Ad 42 was correctly identified as having a higher outcome count (156 vs 108) while maintaining a return rate (7.41%) below the 10% limit. The budget constraints and indivisible booking prices were respected, leading to the selection of the $71 block for Ad 42. |
+| case_36 | PASS | 5/5 | 5/5 | The decision process is clearly explained, and all metrics regarding unit volume and fulfillment rates are directly supported by the evidence provided in the performance query results. The rationale correctly balances the provided objective of maximizing volume with the constraints of the service li |
+| case_38 | PASS | 5/5 | 5/5 | The audit confirms the decision correctly identifies ad_67 as the most efficient performer ($2.62 CPA) within the allowed constraints of the campaign. The rationale clearly explains the selection, and the evidence provided supports all quantitative metrics and eligibility claims. |
+| case_63 | FAIL | 2/5 | 1/5 | The rationale incorrectly performs the projection calculation. For Ad_29, (62/414.16) * 64 = 9.58, which rounds down to 9. For Ad_28, (131/414.16) * 48 = 15.18, which rounds down to 15. While the math results in 15 vs 9, the conclusion that Ad_28 is better is based on an incorrect premise that it ge |
+| case_44 | FAIL | 2/5 | 1/5 | The model incorrectly states that the historical net values are negative based on the provided evidence. The query_performance data shows that 'net_value' for both ads is indeed -775.1, but the provided decision_metrics_json in the answer contains updated positive values (3624.9 and 3224.9) which co |
+| case_41 | PASS | 5/5 | 5/5 | The audit confirms the decision is fully supported by the provided performance data from the A/B test (ab-test_41). Ad_147 outperformed ad_21 on both the primary metric (cost per outcome) and met the secondary metric threshold (rejected_eligible_area_claim_rate <= 8%). The budget allocation correctl |
+| case_90 | PASS | 5/5 | 5/5 | The rationale accurately identifies the only eligible scope based on the scope list and selects the most efficient ad variant within that scope using the performance data provided. All claims made in the decision are verified against the evidence provided. |
+| case_59 | PASS | 5/5 | 5/5 | The audit confirms the decision to keep the budget unallocated is correct. The historical data provided in the tools indicates both ad variants have negative net value and are marked as not fundable. The rationale correctly notes that neither alternative offers a positive economic return based on th |
+| case_43 | PASS | 5/5 | 5/5 | The rationale is clear, perfectly grounded in the evidence provided, and follows all rules regarding outcome thresholds and metrics. |
+| case_115 | PASS | 5/5 | 5/5 | The decision is soundly grounded in the evidence. The Twin Cities scope (scope_704) supports the requested 125 USD spend for ad_09, and the performance metrics (1.96% late fulfillment rate) are well within the 6% requirement. The budget constraint of 125 USD was applied correctly, preventing further |
+| case_67 | PASS | 5/5 | 5/5 | The budget allocation is fully grounded in the provided performance data, correctly directing funds to the best-performing eligible variant in scope 349 while respecting all return rate thresholds and constraints. |
+| case_46 | PASS | 5/5 | 5/5 | The audit confirms the decision is sound. The provided evidence clearly shows that delivery_1963 contains no usable performance data (all status fields are unavailable), preventing its use as a benchmark. The allocation to ad_58 within scope_1082 is supported by performance data showing it is the mo |
+| case_128 | PASS | 5/5 | 5/5 | The audit confirms the decision is based on valid evidence. Ad_145, while showing higher primary performance, currently has a pending secondary metric (late_gift_fulfillment_rate) that will not be confirmed until after the decision deadline, which precludes it from being funded under the established |
+| case_81 | PASS | 5/5 | 5/5 | The decision is soundly supported by performance data. Ad_123 meets the minimum outcome threshold of 10, whereas ad_124 is constrained by a pre-existing spending cap of $77, which the model correctly identifies. The rationale logically prioritizes the higher-performing variant within the scope's tot |
+
+## Per-case verdicts
+
+- **case_36**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_37**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_38**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_41**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_43**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_44**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_46**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_47**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_48**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_49**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_50**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_52**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_54**: PASS. all checks passed. Trace: get_campaign_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > get_client_brief(guard) > plan > validate > repaired_plan > validate_after_repair
+- **case_55**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_57**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_58**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_59**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_60**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_61**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_client_brief > plan > validate
+- **case_62**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_63**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_64**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_65**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_67**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_68**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_70**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_71**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_72**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_73**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_74**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_75**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > get_client_brief > get_ab_tests_and_video_segments > query_performance > plan > validate
+- **case_76**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_77**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_78**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_80**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_81**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_82**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_83**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_85**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_86**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_87**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_88**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_89**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_90**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_91**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_93**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_94**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_99**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_100**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_101**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_102**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_103**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_106**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > get_client_brief > get_ab_tests_and_video_segments > query_performance > plan > validate > repaired_plan > validate_after_repair
+- **case_107**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_109**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_111**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_112**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_113**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_114**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_115**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_116**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_117**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_118**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_119**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_121**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_122**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_123**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_124**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_126**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_127**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_128**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_129**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_131**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_132**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_client_brief > plan > validate > repaired_plan > validate_after_repair
+- **case_133**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_134**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_135**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > get_campaign_creatives > query_performance > get_ab_tests_and_video_segments > plan > validate
+- **case_138**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_139**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_140**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_141**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_142**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_143**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_145**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_147**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_148**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_149**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_150**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_151**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_152**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_153**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_155**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_156**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_157**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > get_client_brief > query_performance > get_ab_tests_and_video_segments > plan > validate
+- **case_158**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_160**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_161**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_162**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_164**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_client_brief > plan > validate
+- **case_165**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_166**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_168**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_169**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_170**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_171**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_172**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_173**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_175**: PASS. all checks passed. Trace: get_campaign_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > get_client_brief(guard) > plan > validate
+- **case_176**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_177**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_178**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_179**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_180**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_182**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_183**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_184**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_188**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > get_campaign_creatives > query_performance > get_ab_tests_and_video_segments > plan > validate > repaired_plan > validate_after_repair
+- **case_189**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_190**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_191**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_192**: PASS. all checks passed. Trace: get_campaign_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > get_client_brief(guard) > plan > validate
+- **case_193**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_195**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_196**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_197**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_198**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_199**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_200**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_201**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_202**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_205**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_207**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_208**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_209**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_210**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_211**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_212**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_213**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_214**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_215**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_216**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_217**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_218**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_219**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_221**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_222**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_224**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_225**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_226**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_227**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_228**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_229**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_231**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_232**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_233**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_234**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_235**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_236**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_237**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_238**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_240**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_241**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_242**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_243**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_244**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_245**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_246**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_247**: PASS. all checks passed. Trace: get_campaign_creatives > get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > plan > validate
+- **case_249**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_250**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_251**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_253**: PASS. all checks passed. Trace: get_case_scopes_and_limits > get_campaign_creatives > get_ab_tests_and_video_segments > query_performance > get_client_brief > plan > validate > repaired_plan > validate_after_repair
+- **case_254**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_255**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_256**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_257**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_258**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_260**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_261**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_263**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_264**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_265**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_266**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_267**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_268**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_270**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_272**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_273**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_274**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_275**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_276**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_277**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_281**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_282**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_283**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_285**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_287**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_288**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_289**: PASS. all checks passed. Trace: get_case_scopes_and_limits > get_client_brief > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_290**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_291**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_293**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_294**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_295**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_296**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_297**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_298**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_299**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_300**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_302**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_303**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_304**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_305**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_306**: PASS. all checks passed. Trace: get_case_scopes_and_limits > get_client_brief > get_campaign_creatives > query_performance > get_ab_tests_and_video_segments > plan > validate
+- **case_307**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_308**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_309**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_311**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_312**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_313**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_314**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_315**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_316**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_317**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_318**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_319**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_320**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_322**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_323**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_325**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_326**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_327**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_328**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_329**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_330**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_331**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_332**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_333**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_334**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_335**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_336**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_337**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_339**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_340**: PASS. all checks passed. Trace: get_campaign_creatives > get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > plan > validate
+- **case_342**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_343**: PASS. all checks passed. Trace: get_campaign_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > get_client_brief(guard) > plan > validate
+- **case_346**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_347**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_348**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_349**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_350**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_351**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_352**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_353**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_354**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_355**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_358**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_359**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_360**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_361**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_362**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_364**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_365**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_366**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_367**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_370**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_371**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_372**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_374**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_375**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_376**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_377**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_378**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_379**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_380**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_382**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_383**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_384**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_385**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_386**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_387**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_388**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_389**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_390**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_391**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_392**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_393**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_394**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_395**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_396**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_397**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_398**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_399**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_400**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_401**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_402**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_404**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_406**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_407**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_408**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_409**: PASS. all checks passed. Trace: get_campaign_creatives > get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > plan > validate
+- **case_411**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_412**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_413**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_414**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_415**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_416**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_417**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_418**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_419**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_421**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_422**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_423**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_424**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_425**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_426**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_427**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_429**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_430**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_431**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_432**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_433**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_434**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_435**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_436**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_437**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_438**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_440**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_441**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_442**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_443**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_444**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_446**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_447**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_448**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_449**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_450**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_451**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_452**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_453**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_454**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_455**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_456**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_457**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_458**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_459**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_460**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_461**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_462**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_463**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_464**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_465**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_466**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_467**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_468**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_469**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_470**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_471**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_472**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_473**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_474**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_477**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_479**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_480**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_481**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_482**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_483**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_484**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_485**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_486**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_487**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_488**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_490**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_491**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_492**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_494**: PASS. all checks passed. Trace: get_campaign_creatives > get_case_scopes_and_limits > get_client_brief > get_ab_tests_and_video_segments > query_performance > plan > validate
+- **case_495**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_497**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_498**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_499**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_500**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_501**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_502**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_503**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_505**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_507**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_510**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_512**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_513**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_514**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_515**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_516**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_517**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_518**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_519**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_520**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_521**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_522**: PASS. all checks passed. Trace: get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_client_brief > get_campaign_creatives > plan > validate
+- **case_523**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_525**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_526**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_528**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_529**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_531**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_532**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_533**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_534**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_535**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_536**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_537**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_538**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_539**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_541**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_542**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_543**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_544**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_545**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_546**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_547**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_548**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_550**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_551**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_552**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_553**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_554**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_555**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_556**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_557**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_559**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_561**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_562**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_565**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_567**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_568**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_569**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_570**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_571**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_572**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_573**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_574**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_575**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_576**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_577**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_578**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_579**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_580**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_581**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_582**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_584**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_585**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_586**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_587**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_588**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_589**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_590**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_591**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_592**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_593**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_595**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_596**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_597**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_598**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_599**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_600**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_601**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_602**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_603**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_604**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_605**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_606**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_607**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_608**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_609**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_610**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_611**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_612**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_613**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_614**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_617**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_618**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate > repaired_plan > validate_after_repair
+- **case_619**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_620**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_621**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_622**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_624**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_625**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_626**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_627**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_628**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_629**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_631**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_632**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_634**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_635**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_638**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_639**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_640**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_641**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_642**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate
+- **case_643**: PASS. all checks passed. Trace: get_client_brief > get_case_scopes_and_limits > query_performance > get_ab_tests_and_video_segments > get_campaign_creatives > plan > validate

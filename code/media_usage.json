@@ -1,0 +1,30 @@
+{
+  "by_model": {
+    "gemini-4-hydrogen": {
+      "calls": 21,
+      "input_tokens": 47587,
+      "output_tokens": 10050
+    },
+    "gemini-3.8-flash": {
+      "calls": 15,
+      "input_tokens": 20990,
+      "output_tokens": 5873
+    },
+    "gemini-3.6-flash": {
+      "calls": 14,
+      "input_tokens": 26590,
+      "output_tokens": 4739
+    },
+    "gemini-3.5-flash-lite": {
+      "calls": 15,
+      "input_tokens": 19925,
+      "output_tokens": 3445
+    },
+    "gemini-3.1-flash-lite": {
+      "calls": 12,
+      "input_tokens": 15702,
+      "output_tokens": 3013
+    }
+  },
+  "files_inspected": 80
+}
